@@ -1,10 +1,60 @@
 "use client";
-import {useMemo,useState} from "react";
-import Link from "next/link";
-import {ArrowLeft,ClipboardList,Plus,Search,CheckCircle2,Clock3,AlertTriangle,X,Package,Truck,ShieldCheck} from "lucide-react";
-import "./tasks.css";
-const seed=[{id:1,title:"Confirm replacement glove delivery",department:"Purchasing",assignee:"Purchasing team",priority:"High",status:"Open",due:"",notes:"Supplier sent incorrect sizes; request confirmation of replacement."},{id:2,title:"Count treatment room consumables",department:"Stock",assignee:"Stock controller",priority:"Medium",status:"In progress",due:"",notes:"Check gloves, masks and sterilisation pouches."},{id:3,title:"File weekly supplier invoices",department:"Administration",assignee:"Admin team",priority:"Low",status:"Completed",due:"",notes:"Prepare invoice pack for approval."}];
-const blank={title:"",department:"Administration",assignee:"",priority:"Medium",status:"Open",due:"",notes:""};
-export default function Tasks(){const [tasks,setTasks]=useState(seed),[filter,setFilter]=useState("All"),[query,setQuery]=useState(""),[modal,setModal]=useState(""),[form,setForm]=useState(blank),[selected,setSelected]=useState(null),[note,setNote]=useState("");const shown=useMemo(()=>tasks.filter(t=>(filter==="All"||t.status===filter)&&[t.title,t.assignee,t.department,t.notes].join(" ").toLowerCase().includes(query.toLowerCase())),[tasks,filter,query]);const active=tasks.filter(t=>t.status!=="Completed");const urgent=active.filter(t=>t.priority==="High");const current=tasks.find(t=>t.id===selected);function close(){setModal("");setSelected(null);setForm(blank);setNote("");}function create(e){e.preventDefault();if(!form.title.trim())return;setTasks(p=>[{...form,title:form.title.trim(),id:Date.now()},...p]);close();setFilter("All");}function save(e){e.preventDefault();if(!current)return;setTasks(p=>p.map(t=>t.id===selected?{...t,status:form.status,assignee:form.assignee,department:form.department,priority:form.priority,due:form.due,notes:note.trim()?t.notes+"\nUpdate: "+note.trim():t.notes}:t));close();}
-return <div className="tk-shell"><aside className="tk-side"><div className="tk-brand">◈ RECLAIM</div><p>WORKSPACE</p><Link href="/dashboard"><ArrowLeft size={18}/> Overview</Link><Link href="/stock"><Package size={18}/> Stock management</Link><Link href="/couriers"><Truck size={18}/> Courier issues</Link><div className="tk-active"><ClipboardList size={18}/> Team tasks</div><div className="tk-side-note">DEMO WORKSPACE<br/><small>Changes reset on refresh.</small></div></aside><main className="tk-main"><header className="tk-top"><Link href="/dashboard"><ArrowLeft size={17}/> Dashboard</Link><span>Interactive preview</span></header><div className="tk-content"><div className="tk-heading"><div><div className="tk-eyebrow">TEAM ACCOUNTABILITY</div><h1>Tasks & responsibilities</h1><p>Give every follow-up a clear owner, priority and next step.</p></div><button className="tk-primary" onClick={()=>setModal("new")}><Plus size={18}/> Create task</button></div><div className="tk-stats"><div><span>All tasks</span><strong>{tasks.length}</strong><small>Across your team</small><ClipboardList size={21}/></div><div><span>Open tasks</span><strong>{active.length}</strong><small>Still need action</small><Clock3 size={21}/></div><div><span>High priority</span><strong>{urgent.length}</strong><small>Outstanding urgent tasks</small><AlertTriangle size={21}/></div><div><span>Completed</span><strong>{tasks.filter(t=>t.status==="Completed").length}</strong><small>Finished tasks</small><CheckCircle2 size={21}/></div></div><div className="tk-panel"><div className="tk-panel-head"><div><h2>Team workboard</h2><p>See what's assigned, underway and complete.</p></div><label className="tk-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search tasks..." aria-label="Search tasks"/></label></div><div className="tk-tabs">{["All","Open","In progress","Completed"].map(s=><button key={s} className={filter===s?"selected":""} onClick={()=>setFilter(s)}>{s==="All"?"All tasks":s}</button>)}</div><div className="tk-list">{shown.length?shown.map(t=><article className="tk-item" key={t.id}><div className="tk-icon"><ClipboardList size={20}/></div><div className="tk-item-main"><div className="tk-title"><strong>{t.title}</strong><span className={"tk-priority "+t.priority.toLowerCase()}>{t.priority}</span></div><p>{t.notes||"No notes added."}</p><div className="tk-meta"><span>{t.department}</span><span>Assigned: {t.assignee||"Unassigned"}</span><span>{t.due?"Due: "+t.due:"No due date"}</span></div></div><div className="tk-actions"><span className={"tk-status "+t.status.toLowerCase().replace(" ","-")}>{t.status}</span><button onClick={()=>{setSelected(t.id);setForm({...t});setModal("edit")}}>View / update</button></div></article>):<div className="tk-empty">No tasks found. Try another filter or create a new task.</div>}</div></div><p className="tk-disclaimer"><ShieldCheck size={16}/> Demonstration only. Tasks are not saved permanently, and assignments do not notify real employees. Please do not enter confidential information.</p></div></main>
-{modal&&<div className="tk-overlay" onClick={close}><div className="tk-dialog" role="dialog" aria-modal="true" aria-label={modal==="new"?"Create task":"Update task"} onClick={e=>e.stopPropagation()}><div className="tk-dialog-head"><h2>{modal==="new"?"Create a task":"Update task"}</h2><button onClick={close} aria-label="Close"><X size={20}/></button></div><form onSubmit={modal==="new"?create:save}>{modal==="new"?<label>Task title<input required maxLength={120} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="What needs to be done?"/></label>:<div className="tk-selected"><strong>{current?.title}</strong><small>{current?.notes}</small></div>}<div className="tk-fields"><label>Department<select value={form.department} onChange={e=>setForm({...form,department:e.target.value})}><option>Administration</option><option>Purchasing</option><option>Stock</option><option>Receiving</option><option>Sales</option><option>Other</option></select></label><label>Priority<select value={form.priority} onChange={e=>setForm({...form,priority:e.target.value})}><option>Low</option><option>Medium</option><option>High</option></select></label></div><label>Assigned to<input maxLength={80} value={form.assignee} onChange={e=>setForm({...form,assignee:e.target.value})} placeholder="Employee or team"/></label><label>Due date<input type="date" value={form.due} onChange={e=>setForm({...form,due:e.target.value})}/></label>{modal==="edit"&&<label>Status<select value={form.status} onChange={e=>setForm({...form,status:e.target.value})}><option>Open</option><option>In progress</option><option>Completed</option></select></label>}<label>{modal==="new"?"Instructions / notes":"Follow-up note"}<textarea rows={3} maxLength={600} value={modal==="new"?form.notes:note} onChange={e=>modal==="new"?setForm({...form,notes:e.target.value}):setNote(e.target.value)}/></label><button className="tk-primary" type="submit">{modal==="new"?"Create task":"Save changes"}</button></form></div></div>}</div>}
+import { useMemo, useState } from "react";
+import { ClipboardList, Plus, Search } from "lucide-react";
+import AppShell from "../../components/AppShell";
+import { PageHeader, Card, Badge, Empty, Loading, Notice, Button, Field, Modal, Tabs, STATUS_TONE, PRIORITY_TONE } from "../../components/ui";
+import useOrgData from "../../components/useOrgData";
+import { useWorkspace, fmtDate, label } from "../../lib/workspace";
+import { friendlyError } from "../../lib/supabase";
+
+const blank = { title: "", department: "", assignee_user_id: "", priority: "medium", due_date: "", notes: "" };
+
+function Tasks() {
+  const ws = useWorkspace();
+  const [rows, e1, reload] = useOrgData("team_tasks");
+  const [tab, setTab] = useState("open"), [query, setQuery] = useState(""), [open, setOpen] = useState(false), [editing, setEditing] = useState(null), [f, setF] = useState(blank), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const shown = useMemo(() => (rows || []).filter(t => {
+    if (tab === "open" && t.status === "completed") return false; if (tab === "mine" && (t.assignee_user_id !== ws.user.id || t.status === "completed")) return false;
+    if (tab === "overdue" && !(t.status !== "completed" && t.due_date && t.due_date < today)) return false; if (tab === "done" && t.status !== "completed") return false;
+    return [t.title, t.department, t.notes].join(" ").toLowerCase().includes(query.toLowerCase());
+  }), [rows, tab, query, today, ws.user]);
+  function startNew() { setF(blank); setEditing(null); setOpen(true); }
+  function startEdit(t) { setF({ title: t.title, department: t.department || "", assignee_user_id: t.assignee_user_id || "", priority: t.priority, due_date: t.due_date || "", notes: t.notes || "" }); setEditing(t); setOpen(true); }
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const p = { title: f.title.trim(), department: f.department.trim() || null, assignee_user_id: f.assignee_user_id || null, priority: f.priority, due_date: f.due_date || null, notes: f.notes.trim() || null };
+    const r = editing ? await ws.db.from("team_tasks").update(p).eq("id", editing.id).eq("organisation_id", ws.orgId) : await ws.db.from("team_tasks").insert({ ...p, organisation_id: ws.orgId, created_by: ws.user.id });
+    setBusy(false);
+    if (r.error) { setErr(friendlyError(r.error)); return; }
+    setOpen(false); setOk(editing ? "Task updated." : "Task created."); reload();
+  }
+  async function setStatus(t, s) { const { error } = await ws.db.rpc("update_task_status", { p_task: t.id, p_status: s }); if (error) setErr(friendlyError(error)); else reload(); }
+  const n = fn => (rows || []).filter(fn).length;
+  return <>
+    <PageHeader eyebrow="Team" title="Team tasks" text="Follow-ups with a clear owner and due date." actions={ws.isManager && <Button onClick={startNew} disabled={!ws.canWrite}><Plus size={16} /> New task</Button>} />
+    <Notice type="error" onClose={() => setErr("")}>{err || e1}</Notice><Notice type="success" onClose={() => setOk("")}>{ok}</Notice>
+    <Card><Tabs value={tab} onChange={setTab} options={[["open", "Open", n(t => t.status !== "completed")], ["mine", "Mine", n(t => t.assignee_user_id === ws.user.id && t.status !== "completed")], ["overdue", "Overdue", n(t => t.status !== "completed" && t.due_date && t.due_date < today)], ["done", "Completed", n(t => t.status === "completed")]]} />
+      <div className="rc-toolbar"><div className="rc-search"><Search size={16} /><input placeholder="Search tasks…" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search tasks" /></div></div>
+      {!rows ? <Loading /> : shown.length ? <div className="rc-list">{shown.map(t => { const mine = t.assignee_user_id === ws.user.id, can = (ws.isManager || mine) && ws.canWrite; return <div key={t.id} className="rc-row">
+        <span className="rc-row-icon rc-tone-blue"><ClipboardList size={18} /></span>
+        <div className="rc-row-main"><h3>{t.title} <Badge tone={PRIORITY_TONE[t.priority]}>{label(t.priority)}</Badge></h3>{t.notes && <p>{t.notes}</p>}
+          <div className="rc-row-meta">{ws.memberName(t.assignee_user_id)}{t.department ? " · " + t.department : ""}{t.due_date && <> · Due {fmtDate(t.due_date)}{t.status !== "completed" && t.due_date < today && <strong style={{ color: "var(--red)" }}> · overdue</strong>}</>}</div></div>
+        <div className="rc-row-side">{can ? <select className="rc-input" style={{ width: "auto", minHeight: 34, padding: "5px 8px" }} value={t.status} onChange={e => setStatus(t, e.target.value)} aria-label="Task status"><option value="open">Open</option><option value="in_progress">In progress</option><option value="completed">Completed</option></select> : <Badge tone={STATUS_TONE[t.status]}>{label(t.status)}</Badge>}
+          {ws.isManager && <Button size="sm" variant="ghost" onClick={() => startEdit(t)} disabled={!ws.canWrite}>Edit</Button>}</div></div>; })}</div>
+        : <Empty icon={ClipboardList} title={rows.length ? "Nothing here" : "No tasks yet"} text={ws.isManager ? "Create a task and assign it to someone." : "Tasks assigned to you will appear here."} />}
+    </Card>
+    <Modal open={open} title={editing ? "Edit task" : "New task"} onClose={() => setOpen(false)}>
+      <form className="rc-form" onSubmit={save}>
+        <Field label="Task" wide><input required maxLength={160} value={f.title} onChange={set("title")} /></Field>
+        <Field label="Assign to"><select value={f.assignee_user_id} onChange={set("assignee_user_id")}><option value="">Unassigned</option>{ws.members.map(m => <option key={m.user_id} value={m.user_id}>{m.user_id === ws.user.id ? "Me" : (m.full_name || m.email)}</option>)}</select></Field>
+        <Field label="Due date"><input type="date" value={f.due_date} onChange={set("due_date")} /></Field>
+        <Field label="Priority"><select value={f.priority} onChange={set("priority")}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></Field>
+        <Field label="Department"><input maxLength={80} value={f.department} onChange={set("department")} /></Field>
+        <Field label="Notes" wide><textarea maxLength={2000} value={f.notes} onChange={set("notes")} /></Field>
+        <div className="rc-form-actions"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" busy={busy}>Save</Button></div></form>
+    </Modal>
+  </>;
+}
+export default function Page() { return <AppShell title="Team tasks"><Tasks /></AppShell>; }
