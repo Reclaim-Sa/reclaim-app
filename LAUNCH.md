@@ -33,7 +33,7 @@ Follow these steps in order. Steps 1–4 are done once. Never paste secret keys 
 
 Never add the **service_role** / secret key to Vercel's `NEXT_PUBLIC_` variables. Then **redeploy**.
 
-> The live site currently points at a Supabase address that no longer exists (`bsysfljmddqeikhvidxw`), so sign-in cannot work until these are updated.
+> **Status 23 Dec 2026:** the Supabase project `bsysfljmddqeikhvidxw` ("Reclaim-Sa's Project") had been paused by Supabase for inactivity, which is why the live site could not sign in. It has been resumed, `20261223_001_mvp_workflows.sql` is installed, the Vercel URL/key already point to it, and the contact email and legal name variables are set. Free Supabase projects pause after a period without use; daily customer use keeps it awake, and the Pro plan prevents pausing.
 
 ## 4. Test with sample data (about 20 minutes)
 
