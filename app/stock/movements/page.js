@@ -1,14 +1,52 @@
 "use client";
-import {useEffect,useState} from "react";
-import Link from "next/link";
-import {getSupabase} from "../../../lib/supabase";
-import {ArrowLeft,Package,ArrowDownToLine,ArrowUpFromLine,History} from "lucide-react";
-import "../stock.css";
-export default function Movements(){
- const [db,setDb]=useState(null),[orgs,setOrgs]=useState([]),[org,setOrg]=useState(""),[items,setItems]=useState([]),[rows,setRows]=useState([]),[users,setUsers]=useState({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[notice,setNotice]=useState(""),[form,setForm]=useState({item:"",type:"receive",quantity:"1",reference:"",note:""});
- useEffect(()=>{let alive=true;try{const s=getSupabase();setDb(s);(async()=>{const {data:{user}}=await s.auth.getUser();if(!alive)return;if(!user){setError("Sign in to access your stock workspace.");setLoading(false);return}const {data,error:e}=await s.from("memberships").select("organisation_id,role,organisations(name)");if(!alive)return;if(e)setError(e.message);else{setOrgs(data||[]);setOrg(data?.[0]?.organisation_id||"")}setLoading(false)})().catch(e=>{if(alive){setError(e.message);setLoading(false)}})}catch(e){setError(e.message);setLoading(false)}return()=>{alive=false}},[]);
- useEffect(()=>{if(!db||!org)return;let alive=true;setLoading(true);setRows([]);setItems([]);(async()=>{const [stock,moves]=await Promise.all([db.from("stock_items").select("id,name,sku,quantity,unit").eq("organisation_id",org).order("name"),db.from("stock_movements").select("id,stock_item_id,movement_type,quantity,quantity_before,quantity_after,reference,note,actor_id,created_at").eq("organisation_id",org).order("created_at",{ascending:false}).limit(100)]);if(!alive)return;if(stock.error)setError(stock.error.message);else{setItems(stock.data||[]);setForm(f=>({...f,item:stock.data?.[0]?.id||""}))}if(moves.error)setError(moves.error.message.includes("stock_movements")?"Stock movement history is not installed yet. Run the new Supabase migration first.":moves.error.message);else setRows(moves.data||[]);setLoading(false)})().catch(e=>{if(alive){setError(e.message);setLoading(false)}});return()=>{alive=false}},[db,org]);
- const role=orgs.find(o=>o.organisation_id===org)?.role,canWrite=["owner","admin","manager"].includes(role);
- async function submit(e){e.preventDefault();if(!db||!org||!canWrite||busy)return;const q=Number(form.quantity);if(!Number.isSafeInteger(q)||q<1||q>1000000){setError("Enter a whole quantity between 1 and 1,000,000.");return}setBusy(true);setError("");setNotice("");try{const {data,error:e}=await db.rpc("record_stock_movement",{p_organisation_id:org,p_stock_item_id:form.item,p_movement_type:form.type,p_quantity:q,p_reference:form.reference.trim()||null,p_note:form.note.trim()||null});if(e)throw e;const [stock,moves]=await Promise.all([db.from("stock_items").select("id,name,sku,quantity,unit").eq("organisation_id",org).order("name"),db.from("stock_movements").select("id,stock_item_id,movement_type,quantity,quantity_before,quantity_after,reference,note,actor_id,created_at").eq("organisation_id",org).order("created_at",{ascending:false}).limit(100)]);if(stock.error)throw stock.error;if(moves.error)throw moves.error;setItems(stock.data||[]);setRows(moves.data||[]);setForm(f=>({...f,quantity:"1",reference:"",note:""}));setNotice("Movement recorded. Stock quantity and history saved together.")}catch(e){setError(e.message)}finally{setBusy(false)}}
- return <div className="st-page"><aside className="st-side"><div className="st-logo">◈ RECLAIM</div><span>LIVE WORKSPACE</span><Link href="/stock"><ArrowLeft size={18}/> Stock inventory</Link><div className="st-active"><History size={18}/> Receiving & issuing</div><Link href="/requests">Stock requests & approvals</Link><Link href="/account">My account</Link></aside><main className="st-main"><header className="st-top"><Link href="/stock"><ArrowLeft size={17}/> Back to inventory</Link><span className="st-preview">Live stock transactions</span></header><div className="st-content"><div className="st-heading"><div><div className="st-eyebrow">STOCK CONTROL</div><h1>Receive & issue stock</h1><p>Record each stock movement with a traceable history.</p></div></div>{orgs.length>0&&<div className="st-workspace"><label>Business workspace <select value={org} onChange={e=>{setOrg(e.target.value);setError("");setNotice("")}}>{orgs.map(o=><option key={o.organisation_id} value={o.organisation_id}>{o.organisations?.name} · {o.role}</option>)}</select></label><small>{canWrite?"Manager access":"View-only access"}</small></div>}{error&&<p className="st-live-error" role="alert">{error}</p>}{notice&&<p className="st-live-notice" role="status">{notice}</p>}{!org&&!loading&&<div className="st-panel st-pad"><p>Sign in or create a workspace to get started.</p><Link href="/account">Open account</Link></div>}{org&&<><section className="st-panel st-pad"><h2>New stock movement</h2>{canWrite?<form onSubmit={submit} className="st-live-form"><label>Stock item<select required value={form.item} onChange={e=>setForm({...form,item:e.target.value})}>{items.map(i=><option value={i.id} key={i.id}>{i.name} ({i.sku}) — {i.quantity} {i.unit}</option>)}</select></label><label>Movement type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}><option value="receive">Receive stock (+)</option><option value="issue">Issue stock (−)</option></select></label><label>Quantity<input type="number" min="1" max="1000000" step="1" required value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></label><label>Reference / invoice number<input maxLength={120} value={form.reference} onChange={e=>setForm({...form,reference:e.target.value})} placeholder="e.g. INV-1045"/></label><label className="st-wide">Reason / notes<input maxLength={500} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="e.g. 10 boxes delivered; 2 damaged"/></label><div className="st-live-buttons"><button type="submit" className="st-primary st-submit-movement" style={{backgroundColor:"#1c477f",color:"#ffffff",border:"1px solid #1c477f",minHeight:48,padding:"12px 22px",fontWeight:750}} disabled={busy||loading||!items.length}>{busy?"Saving…":"Record movement"}</button></div></form>:<p>You can view movement history, but only owners, admins and managers can record changes.</p>}{!items.length&&!loading&&<p>Add a product on the <Link href="/stock">stock page</Link> first.</p>}</section><section className="st-panel"><div className="st-toolbar"><div><h2>Movement history</h2><p>Latest 100 recorded movements. History cannot be edited here.</p></div></div>{loading?<div className="st-empty">Loading…</div>:rows.length?<div className="st-table-wrap"><table><thead><tr><th>Date & time</th><th>Product</th><th>Movement</th><th>Before → after</th><th>Reference / note</th><th>Recorded by</th></tr></thead><tbody>{rows.map(m=>{const item=items.find(i=>i.id===m.stock_item_id);return <tr key={m.id}><td>{new Date(m.created_at).toLocaleString()}</td><td><strong>{item?.name||"Archived item"}</strong><small>{item?.sku||""}</small></td><td><span className={"st-status "+(m.movement_type==="receive"?"good":"low")}>{m.movement_type==="receive"?"+":"−"}{m.quantity} · {m.movement_type}</span></td><td>{m.quantity_before} → {m.quantity_after}</td><td>{m.reference||"—"}<small>{m.note||""}</small></td><td title={m.actor_id}>{m.actor_id?.slice(0,8)}…</td></tr>})}</tbody></table></div>:<div className="st-empty"><Package size={24}/><p>No recorded stock movements yet.</p></div>}</section><p className="st-footer">Movement history records stock changes made through this screen. Older manual adjustments and direct quantity edits are not included. User names and receiving discrepancy workflows will be added later.</p></>}</div></main></div>
+import { useMemo, useState } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, History } from "lucide-react";
+import AppShell from "../../../components/AppShell";
+import { PageHeader, Card, Badge, Empty, Loading, Notice, Button, Field } from "../../../components/ui";
+import useOrgData from "../../../components/useOrgData";
+import { useWorkspace, fmtDateTime } from "../../../lib/workspace";
+import { friendlyError } from "../../../lib/supabase";
+
+function Movements() {
+  const ws = useWorkspace();
+  const [items, e1, reloadItems] = useOrgData("stock_items", { order: "name", ascending: true, limit: 5000 });
+  const [moves, e2, reloadMoves] = useOrgData("stock_movements", { limit: 300 });
+  const [f, setF] = useState({ item: "", type: "receive", qty: "", ref: "", note: "" }), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const byId = useMemo(() => Object.fromEntries((items || []).map(i => [i.id, i])), [items]);
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const sel = byId[f.item];
+  async function submit(e) {
+    e.preventDefault(); setErr(""); setOk("");
+    const qty = Number(f.qty); if (!Number.isSafeInteger(qty) || qty <= 0) { setErr("Enter a whole number greater than 0."); return; }
+    setBusy(true);
+    const { error } = await ws.db.rpc("record_stock_movement", { p_organisation_id: ws.orgId, p_stock_item_id: f.item, p_movement_type: f.type, p_quantity: qty, p_reference: f.ref || null, p_note: f.note || null });
+    setBusy(false);
+    if (error) { setErr(friendlyError(error)); return; }
+    setOk(`${f.type === "receive" ? "Received" : "Issued"} ${qty} ${sel?.unit || ""} of ${sel?.name}.`); setF(x => ({ ...x, qty: "", ref: "", note: "" })); reloadItems(); reloadMoves();
+  }
+  return <>
+    <PageHeader eyebrow="Stock" title="Receive & issue stock" text="Every change records who did it, when, and the quantity before and after." />
+    <Notice type="error" onClose={() => setErr("")}>{err || e1 || e2}</Notice><Notice type="success" onClose={() => setOk("")}>{ok}</Notice>
+    <div className="rc-grid rc-split">
+      <Card title="Record a movement" text={ws.isManager ? "" : "Only managers can receive or issue stock. You can submit a stock request instead."}>
+        {!items ? <Loading /> : !items.length ? <Empty title="No stock items yet" text="Add items on the Stock items page first." /> :
+        <form className="rc-form" onSubmit={submit}>
+          <Field label="Item" wide><select required value={f.item} onChange={set("item")}><option value="">Choose an item…</option>{items.map(i => <option key={i.id} value={i.id}>{i.name} ({i.sku}) · {i.quantity} {i.unit}</option>)}</select></Field>
+          <Field label="Type"><select value={f.type} onChange={set("type")}><option value="receive">Receive (stock in)</option><option value="issue">Issue (stock out)</option></select></Field>
+          <Field label="Quantity"><input required type="number" min="1" step="1" value={f.qty} onChange={set("qty")} /></Field>
+          <Field label="Reference" hint="Delivery note, invoice or job number"><input maxLength={120} value={f.ref} onChange={set("ref")} /></Field>
+          <Field label="Note"><input maxLength={500} value={f.note} onChange={set("note")} /></Field>
+          {sel && f.qty && Number(f.qty) > 0 && <p className="rc-small rc-muted rc-field-wide" style={{ margin: 0 }}>After saving: {f.type === "receive" ? sel.quantity + Number(f.qty) : sel.quantity - Number(f.qty)} {sel.unit}</p>}
+          <div className="rc-form-actions"><Button type="submit" busy={busy} disabled={!ws.isManager || !ws.canWrite}>{f.type === "receive" ? <ArrowDownToLine size={16} /> : <ArrowUpFromLine size={16} />} Save</Button></div>
+        </form>}
+      </Card>
+      <Card title="Movement history" text="Most recent first">
+        {!moves ? <Loading /> : moves.length ? <div className="rc-table-wrap"><table className="rc-table"><thead><tr><th>When</th><th>Item</th><th className="rc-num">Change</th><th className="rc-num rc-table-hide-sm">After</th><th className="rc-table-hide-sm">By</th></tr></thead>
+          <tbody>{moves.map(m => <tr key={m.id}><td className="rc-small">{fmtDateTime(m.created_at)}</td><td><div className="rc-strong">{byId[m.stock_item_id]?.name || "Item"}</div><div className="rc-small rc-muted">{m.reference || ""}{m.note ? (m.reference ? " · " : "") + m.note : ""}</div></td>
+            <td className="rc-num"><Badge tone={m.movement_type === "receive" ? "green" : "amber"}>{m.movement_type === "receive" ? "+" : "−"}{m.quantity}</Badge></td><td className="rc-num rc-table-hide-sm">{m.quantity_after}</td><td className="rc-small rc-table-hide-sm">{ws.memberName(m.actor_id)}</td></tr>)}</tbody></table></div>
+          : <Empty icon={History} title="No movements yet" text="Receiving and issuing stock will show here." />}
+      </Card>
+    </div>
+  </>;
 }
+export default function Page() { return <AppShell title="Receive & issue"><Movements /></AppShell>; }

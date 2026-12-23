@@ -1,18 +1,59 @@
 "use client";
-import {useMemo,useState} from "react";
-import Link from "next/link";
-import {ArrowLeft,Truck,Plus,Search,AlertTriangle,CheckCircle2,Clock3,X,Package,ClipboardList,ShieldCheck,MessageSquare} from "lucide-react";
-import "./couriers.css";
-const initial=[
-{id:1,ref:"RC-1001",title:"Incorrect examination glove sizes",type:"Incorrect items",courier:"Demo Courier A",tracking:"DEMO-84721",owner:"Receiving",priority:"High",status:"Open",description:"Ordered 30 large and 20 medium boxes; received 50 large boxes.",history:[{text:"Issue recorded by Receiving",date:"Demo entry"}]},
-{id:2,ref:"RC-1002",title:"Sterilisation pouches delayed",type:"Delayed delivery",courier:"Demo Courier B",tracking:"DEMO-10358",owner:"Purchasing",priority:"Medium",status:"In progress",description:"Delivery has not arrived by the expected date.",history:[{text:"Supplier contacted for an update",date:"Demo entry"}]},
-{id:3,ref:"RC-1003",title:"Damaged packaging on arrival",type:"Damaged goods",courier:"Demo Courier A",tracking:"DEMO-49120",owner:"Stores",priority:"Low",status:"Resolved",description:"Outer carton damaged; contents checked and accepted.",history:[{text:"Contents inspected and issue resolved",date:"Demo entry"}]}
-];
-const types=["Missing delivery","Delayed delivery","Damaged goods","Incorrect items","Other"];
-const empty={title:"",type:"Missing delivery",courier:"",tracking:"",owner:"",priority:"Medium",description:""};
-export default function Couriers(){const [issues,setIssues]=useState(initial),[search,setSearch]=useState(""),[filter,setFilter]=useState("All"),[modal,setModal]=useState(""),[selected,setSelected]=useState(null),[form,setForm]=useState(empty),[update,setUpdate]=useState(""),[nextStatus,setNextStatus]=useState("In progress");const active=issues.filter(i=>i.status!=="Resolved");const visible=useMemo(()=>issues.filter(i=>(filter==="All"||i.status===filter)&&[i.ref,i.title,i.courier,i.tracking,i.owner,i.type].join(" ").toLowerCase().includes(search.toLowerCase())),[issues,search,filter]);const current=issues.find(i=>i.id===selected);
-function close(){setModal("");setSelected(null);setUpdate("");setForm(empty);}
-function create(e){e.preventDefault();if(!form.title.trim())return;const n=Math.max(1000,...issues.map(i=>Number(i.ref.split("-")[1])||1000))+1;setIssues(p=>[{...form,id:Date.now(),ref:"RC-"+n,title:form.title.trim(),status:"Open",history:[{text:"Issue created",date:new Date().toLocaleDateString("en-ZA")} ]},...p]);close();setFilter("All");}
-function saveUpdate(e){e.preventDefault();if(!current)return;setIssues(p=>p.map(i=>i.id===selected?{...i,status:nextStatus,history:[{text:(update.trim()||"Status changed")+" · "+nextStatus,date:new Date().toLocaleDateString("en-ZA")},...i.history]}:i));close();}
-return <div className="co-shell"><aside className="co-side"><div className="co-brand">◈ RECLAIM</div><p>WORKSPACE</p><Link href="/dashboard"><ArrowLeft size={18}/> Overview</Link><Link href="/stock"><Package size={18}/> Stock management</Link><div className="co-active"><Truck size={18}/> Courier issues</div><div className="co-side-note">DEMO WORKSPACE<br/><small>Changes reset on refresh.</small></div></aside><main className="co-main"><header className="co-top"><Link href="/dashboard"><ArrowLeft size={17}/> Dashboard</Link><span>Interactive preview</span></header><div className="co-content"><div className="co-heading"><div><div className="co-eyebrow">DELIVERY ISSUE CONTROL</div><h1>Courier management</h1><p>Know what's missing, who's following up and what happens next.</p></div><button className="co-primary" onClick={()=>setModal("new")}><Plus size={18}/> Report an issue</button></div><div className="co-stats"><div><span>All issues</span><strong>{issues.length}</strong><small>Recorded delivery problems</small><Truck size={21}/></div><div><span>Outstanding</span><strong>{active.length}</strong><small>Still awaiting resolution</small><AlertTriangle size={21}/></div><div><span>Resolved</span><strong>{issues.filter(i=>i.status==="Resolved").length}</strong><small>Closed issues</small><CheckCircle2 size={21}/></div></div><div className="co-panel"><div className="co-panel-head"><div><h2>Delivery issue tracker</h2><p>Every problem, responsible person and update in one place.</p></div><label className="co-search"><Search size={17}/><input aria-label="Search courier issues" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search reference, courier..."/></label></div><div className="co-tabs">{["All","Open","In progress","Resolved"].map(t=><button key={t} className={filter===t?"selected":""} onClick={()=>setFilter(t)}>{t==="All"?"All issues":t}</button>)}</div><div className="co-list">{visible.length?visible.map(i=><article key={i.id} className="co-item"><div className="co-icon"><Truck size={21}/></div><div className="co-item-main"><div className="co-item-title"><strong>{i.title}</strong><span className={"co-priority "+i.priority.toLowerCase()}>{i.priority}</span></div><p>{i.description||"No description added."}</p><div className="co-meta"><span>{i.ref}</span><span>{i.type}</span><span>{i.courier||"Courier not set"}</span><span>Owner: {i.owner||"Unassigned"}</span></div><small>Tracking: {i.tracking||"Not provided"} · {i.history.length} updates</small></div><div className="co-item-actions"><span className={"co-status "+i.status.toLowerCase().replace(" ","-")}>{i.status}</span><button onClick={()=>{setSelected(i.id);setNextStatus(i.status);setModal("details")}}>View / update</button></div></article>):<div className="co-empty">No issues found. Try a different filter or report an issue.</div>}</div></div><p className="co-disclaimer"><ShieldCheck size={16}/> Demo only. No real courier integrations, notifications, file attachments, permanent storage or employee access controls yet. Please don't enter real customer information.</p></div></main>
-{modal&&<div className="co-overlay" onClick={close}><div className="co-dialog" role="dialog" aria-modal="true" aria-label={modal==="new"?"Report courier issue":"Update courier issue"} onClick={e=>e.stopPropagation()}><div className="co-dialog-head"><h2>{modal==="new"?"Report a courier issue":"Issue details"}</h2><button onClick={close} aria-label="Close"><X size={20}/></button></div>{modal==="new"?<form onSubmit={create}><label>Issue title<input required maxLength={110} value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="e.g. Incorrect parts delivered"/></label><div className="co-fields"><label>Issue type<select value={form.type} onChange={e=>setForm({...form,type:e.target.value})}>{types.map(t=><option key={t}>{t}</option>)}</select></label><label>Priority<select value={form.priority} onChange={e=>setForm({...form,priority:e.target.value})}><option>Low</option><option>Medium</option><option>High</option></select></label></div><label>Courier company<input maxLength={100} value={form.courier} onChange={e=>setForm({...form,courier:e.target.value})}/></label><label>Tracking / waybill number<input maxLength={100} value={form.tracking} onChange={e=>setForm({...form,tracking:e.target.value})}/></label><label>Responsible employee / department<input maxLength={100} value={form.owner} onChange={e=>setForm({...form,owner:e.target.value})}/></label><label>What happened?<textarea rows={3} maxLength={600} value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label><button className="co-primary" type="submit">Create issue</button></form>:current&&<form onSubmit={saveUpdate}><div className="co-detail-summary"><strong>{current.ref} · {current.title}</strong><p>{current.description}</p><small>{current.courier} · {current.tracking||"No tracking number"} · Owner: {current.owner||"Unassigned"}</small></div><label>Update status<select value={nextStatus} onChange={e=>setNextStatus(e.target.value)}><option>Open</option><option>In progress</option><option>Resolved</option></select></label><label>Add a follow-up note<textarea rows={3} maxLength={500} value={update} onChange={e=>setUpdate(e.target.value)} placeholder="e.g. Supplier contacted; awaiting replacement"/></label><div className="co-history"><h3>Issue history</h3>{current.history.map((h,j)=><div key={j}><Clock3 size={15}/><span>{h.text}<small>{h.date}</small></span></div>)}</div><button className="co-primary" type="submit">Save update</button></form>}</div></div>}</div>}
+import { useMemo, useState } from "react";
+import { Truck, Plus, Search } from "lucide-react";
+import AppShell from "../../components/AppShell";
+import { PageHeader, Card, Badge, Empty, Loading, Notice, Button, Field, Modal, Tabs, STATUS_TONE, PRIORITY_TONE } from "../../components/ui";
+import useOrgData from "../../components/useOrgData";
+import { useWorkspace, fmtDate, label } from "../../lib/workspace";
+import { friendlyError } from "../../lib/supabase";
+
+const TYPES = ["Missing parcel", "Late delivery", "Damaged parcel", "Wrong address", "Incorrect items", "Short delivery", "Other"];
+const blank = { title: "", issue_type: TYPES[0], courier: "", tracking_number: "", owner_user_id: "", priority: "medium", status: "open", description: "" };
+
+function Couriers() {
+  const ws = useWorkspace();
+  const [rows, e1, reload] = useOrgData("courier_issues");
+  const [tab, setTab] = useState("active"), [query, setQuery] = useState(""), [open, setOpen] = useState(false), [editing, setEditing] = useState(null), [f, setF] = useState(blank), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  const shown = useMemo(() => (rows || []).filter(r => (tab === "all" || (tab === "active" ? r.status !== "resolved" : r.status === "resolved")) && [r.title, r.courier, r.tracking_number, r.description].join(" ").toLowerCase().includes(query.toLowerCase())), [rows, tab, query]);
+  function startNew() { setF(blank); setEditing(null); setOpen(true); }
+  function startEdit(r) { setF({ ...blank, ...Object.fromEntries(Object.keys(blank).map(k => [k, r[k] ?? ""])) }); setEditing(r); setOpen(true); }
+  async function save(e) {
+    e.preventDefault(); setBusy(true); setErr("");
+    const p = { title: f.title.trim(), issue_type: f.issue_type, courier: f.courier.trim() || null, tracking_number: f.tracking_number.trim() || null, owner_user_id: f.owner_user_id || null, priority: f.priority, description: f.description.trim() || null };
+    const r = editing ? await ws.db.from("courier_issues").update({ ...p, status: f.status }).eq("id", editing.id).eq("organisation_id", ws.orgId)
+      : await ws.db.from("courier_issues").insert({ ...p, organisation_id: ws.orgId, created_by: ws.user.id, owner_user_id: ws.isManager ? p.owner_user_id : null });
+    setBusy(false);
+    if (r.error) { setErr(friendlyError(r.error)); return; }
+    setOpen(false); setOk(editing ? "Issue updated." : "Issue reported."); reload();
+  }
+  const count = s => (rows || []).filter(r => s === "active" ? r.status !== "resolved" : r.status === "resolved").length;
+  return <>
+    <PageHeader eyebrow="Deliveries" title="Courier issues" text="Missing, late, damaged or incorrect deliveries, with who is following up. If money is owed, also open a recovery case."
+      actions={<Button onClick={startNew} disabled={!ws.canWrite}><Plus size={16} /> Report an issue</Button>} />
+    <Notice type="error" onClose={() => setErr("")}>{err || e1}</Notice><Notice type="success" onClose={() => setOk("")}>{ok}</Notice>
+    <Card><Tabs value={tab} onChange={setTab} options={[["active", "Open", count("active")], ["resolved", "Resolved", count("resolved")], ["all", "All", (rows || []).length]]} />
+      <div className="rc-toolbar"><div className="rc-search"><Search size={16} /><input placeholder="Search courier, tracking number…" value={query} onChange={e => setQuery(e.target.value)} aria-label="Search courier issues" /></div></div>
+      {!rows ? <Loading /> : shown.length ? <div className="rc-list">{shown.map(r => <div key={r.id} className="rc-row">
+        <span className="rc-row-icon rc-tone-purple"><Truck size={18} /></span>
+        <div className="rc-row-main"><h3>{r.title} <Badge tone={PRIORITY_TONE[r.priority]}>{label(r.priority)}</Badge></h3>
+          <p>{r.issue_type}{r.courier ? " · " + r.courier : ""}{r.tracking_number ? " · " + r.tracking_number : ""}</p>
+          <div className="rc-row-meta">{ws.memberName(r.owner_user_id)} · Reported {fmtDate(r.created_at)}</div></div>
+        <div className="rc-row-side"><Badge tone={STATUS_TONE[r.status]}>{label(r.status)}</Badge>{ws.isManager && <Button size="sm" variant="ghost" onClick={() => startEdit(r)} disabled={!ws.canWrite}>Update</Button>}</div></div>)}</div>
+        : <Empty icon={Truck} title={rows.length ? "Nothing here" : "No courier issues"} text="Log a problem as soon as it happens so it isn't forgotten." />}
+    </Card>
+    <Modal open={open} title={editing ? "Update courier issue" : "Report a courier issue"} onClose={() => setOpen(false)}>
+      <form className="rc-form" onSubmit={save}>
+        <Field label="Title" wide><input required maxLength={160} value={f.title} onChange={set("title")} placeholder="e.g. Glove delivery not received" /></Field>
+        <Field label="Type"><select value={f.issue_type} onChange={set("issue_type")}>{TYPES.map(t => <option key={t}>{t}</option>)}</select></Field>
+        <Field label="Priority"><select value={f.priority} onChange={set("priority")}><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select></Field>
+        <Field label="Courier"><input maxLength={80} value={f.courier} onChange={set("courier")} /></Field>
+        <Field label="Tracking number"><input maxLength={80} value={f.tracking_number} onChange={set("tracking_number")} /></Field>
+        {ws.isManager && <Field label="Responsible person"><select value={f.owner_user_id} onChange={set("owner_user_id")}><option value="">Unassigned</option>{ws.members.map(m => <option key={m.user_id} value={m.user_id}>{m.user_id === ws.user.id ? "Me" : (m.full_name || m.email)}</option>)}</select></Field>}
+        {editing && <Field label="Status"><select value={f.status} onChange={set("status")}><option value="open">Open</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option></select></Field>}
+        <Field label="Details" wide><textarea maxLength={2000} value={f.description} onChange={set("description")} /></Field>
+        <div className="rc-form-actions"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" busy={busy}>Save</Button></div></form>
+    </Modal>
+  </>;
+}
+export default function Page() { return <AppShell title="Courier issues"><Couriers /></AppShell>; }

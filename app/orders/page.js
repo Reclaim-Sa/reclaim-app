@@ -1,15 +1,44 @@
 "use client";
-import {useEffect,useState} from "react";
-import Link from "next/link";
-import {getSupabase} from "../../lib/supabase";
-import {ArrowLeft,ShoppingCart} from "lucide-react";
-import "../stock/stock.css";
-export default function Orders(){
-const [db,setDb]=useState(null),[orgs,setOrgs]=useState([]),[org,setOrg]=useState(""),[items,setItems]=useState([]),[orders,setOrders]=useState([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[form,setForm]=useState({item:"",supplier:"",reference:"",quantity:"1",note:""});
-useEffect(()=>{let live=true;(async()=>{try{const s=getSupabase();setDb(s);const {data:{user}}=await s.auth.getUser();if(!user)throw Error("Please sign in first.");const r=await s.from("memberships").select("organisation_id,role,organisations(name)");if(r.error)throw r.error;if(live){setOrgs(r.data||[]);setOrg(r.data?.[0]?.organisation_id||"")}}catch(e){if(live)setError(e.message)}finally{if(live)setLoading(false)}})();return()=>{live=false}},[]);
-async function refresh(s,o){const [a,b]=await Promise.all([s.from("stock_items").select("id,name,sku,unit,supplier,quantity").eq("organisation_id",o).order("name"),s.from("purchase_orders").select("id,stock_item_id,supplier,order_reference,ordered_quantity,note,status,created_at").eq("organisation_id",o).order("created_at",{ascending:false}).limit(100)]);if(a.error)throw a.error;if(b.error)throw b.error;setItems(a.data||[]);setOrders(b.data||[]);setForm(f=>{const item=(a.data||[]).find(i=>i.id===f.item)||a.data?.[0];return {...f,item:item?.id||"",supplier:item?.supplier||f.supplier}})}
-useEffect(()=>{if(!db||!org)return;let live=true;setLoading(true);setError("");refresh(db,org).catch(e=>{if(live)setError(e.message.includes("purchase_orders")?"Purchase orders need the new Supabase SQL migration.":e.message)}).finally(()=>{if(live)setLoading(false)});return()=>{live=false}},[db,org]);
-const manager=["owner","admin","manager"].includes(orgs.find(x=>x.organisation_id===org)?.role);
-async function submit(e){e.preventDefault();const q=Number(form.quantity);if(!manager||busy||!form.item||!Number.isSafeInteger(q)||q<1||q>1000000)return;setBusy(true);setError("");setNotice("");try{const r=await db.from("purchase_orders").insert({organisation_id:org,stock_item_id:form.item,supplier:form.supplier.trim(),order_reference:form.reference.trim(),ordered_quantity:q,note:form.note.trim()||null});if(r.error)throw r.error;await refresh(db,org);setForm(f=>({...f,reference:"",quantity:"1",note:""}));setNotice("Purchase order recorded. Inventory has not changed.")}catch(e){setError(e.code==="23505"?"This reference and product are already recorded for this business.":e.message)}finally{setBusy(false)}}
-return <div className="st-page"><aside className="st-side"><div className="st-logo">◈ RECLAIM</div><span>LIVE WORKSPACE</span><Link href="/stock"><ArrowLeft size={18}/> Stock inventory</Link><Link href="/stock/takes">Stock takes</Link><div className="st-active"><ShoppingCart size={18}/> Purchase orders</div><Link href="/requests">Stock requests</Link><Link href="/account">My account</Link></aside><main className="st-main"><header className="st-top"><Link href="/stock"><ArrowLeft size={17}/> Back to inventory</Link><span className="st-preview">Supplier orders</span></header><div className="st-content"><div className="st-heading"><div><div className="st-eyebrow">PURCHASING</div><h1>Purchase orders</h1><p>Record what you ordered, from whom, and how much you expect to receive.</p></div></div>{orgs.length>0&&<div className="st-workspace"><label>Business workspace <select value={org} onChange={e=>{setOrg(e.target.value);setItems([]);setOrders([]);setNotice("")}}>{orgs.map(x=><option key={x.organisation_id} value={x.organisation_id}>{x.organisations?.name} · {x.role}</option>)}</select></label><small>{manager?"Purchasing access":"View only"}</small></div>}{error&&<p className="st-live-error" role="alert">{error}</p>}{notice&&<p className="st-live-notice" role="status">{notice}</p>}{!org&&!loading&&<section className="st-panel st-pad"><Link href="/account">Sign in or create a workspace</Link></section>}{org&&<><section className="st-panel st-pad"><h2>Record a supplier order</h2>{manager?<form className="st-live-form" onSubmit={submit}><label>Product<select required value={form.item} onChange={e=>{const item=items.find(i=>i.id===e.target.value);setForm({...form,item:e.target.value,supplier:item?.supplier||""})}}>{items.map(i=><option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></label><label>Supplier<input required maxLength={160} value={form.supplier} onChange={e=>setForm({...form,supplier:e.target.value})} placeholder="Supplier name"/></label><label>Order / reference number<input required maxLength={120} value={form.reference} onChange={e=>setForm({...form,reference:e.target.value})} placeholder="e.g. PO-1001"/></label><label>Quantity ordered<input required type="number" min="1" max="1000000" step="1" value={form.quantity} onChange={e=>setForm({...form,quantity:e.target.value})}/></label><label className="st-wide">Notes<input maxLength={500} value={form.note} onChange={e=>setForm({...form,note:e.target.value})} placeholder="e.g. Ordered by phone; delivery expected Friday"/></label><div className="st-live-buttons"><button className="st-primary" disabled={busy||loading||!items.length}>{busy?"Saving…":"Save purchase order"}</button></div></form>:<p>Only business owners, admins and managers can record orders.</p>}<p className="st-hint" style={{marginTop:16}}>First release: record one product per order line. This does not send orders to suppliers or increase stock. Delivery matching is coming next.</p></section><section className="st-panel"><div className="st-toolbar"><div><h2>Supplier order history</h2><p>Latest 100 recorded order lines for this business.</p></div></div>{loading?<div className="st-empty">Loading orders…</div>:orders.length?<div className="st-table-wrap"><table><thead><tr><th>Date</th><th>Reference</th><th>Supplier</th><th>Product</th><th>Ordered</th><th>Status</th></tr></thead><tbody>{orders.map(o=>{const item=items.find(i=>i.id===o.stock_item_id);return <tr key={o.id}><td>{new Date(o.created_at).toLocaleString()}</td><td><strong>{o.order_reference}</strong></td><td>{o.supplier}</td><td>{item?.name||"Archived item"}<small>{item?.sku||""}</small></td><td>{o.ordered_quantity} {item?.unit||"units"}</td><td><span className="st-status pending">{o.status}</span></td></tr>})}</tbody></table></div>:<div className="st-empty">No purchase orders recorded yet.</div>}</section></>}</div></main></div>
+import { useMemo, useState } from "react";
+import { ShoppingCart, Plus } from "lucide-react";
+import AppShell from "../../components/AppShell";
+import { PageHeader, Card, Badge, Empty, Loading, Notice, Button, Field, Modal, STATUS_TONE } from "../../components/ui";
+import useOrgData from "../../components/useOrgData";
+import { useWorkspace, fmtDate, label } from "../../lib/workspace";
+import { friendlyError } from "../../lib/supabase";
+
+function Orders() {
+  const ws = useWorkspace();
+  const [items] = useOrgData("stock_items", { order: "name", ascending: true, limit: 5000 });
+  const [orders, e2, reload] = useOrgData("purchase_orders", { limit: 500 });
+  const [open, setOpen] = useState(false), [f, setF] = useState({ item: "", supplier: "", ref: "", qty: "", note: "" }), [busy, setBusy] = useState(false), [err, setErr] = useState(""), [ok, setOk] = useState("");
+  const byId = useMemo(() => Object.fromEntries((items || []).map(i => [i.id, i])), [items]);
+  const set = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+  async function submit(e) {
+    e.preventDefault(); setErr("");
+    const qty = Number(f.qty); if (!Number.isSafeInteger(qty) || qty <= 0) { setErr("Enter a whole number greater than 0."); return; }
+    setBusy(true);
+    const { error } = await ws.db.from("purchase_orders").insert({ organisation_id: ws.orgId, stock_item_id: f.item, supplier: f.supplier.trim(), order_reference: f.ref.trim(), ordered_quantity: qty, note: f.note.trim() || null, created_by: ws.user.id });
+    setBusy(false);
+    if (error) { setErr(friendlyError(error)); return; }
+    setOpen(false); setOk("Order recorded. When it arrives, receive it on the Receive & issue page."); setF({ item: "", supplier: "", ref: "", qty: "", note: "" }); reload();
+  }
+  return <>
+    <PageHeader eyebrow="Stock" title="Purchase orders" text="Keep track of what you've ordered and from whom. If a delivery is wrong, report it as a recovery case."
+      actions={ws.isManager && <Button onClick={() => setOpen(true)} disabled={!ws.canWrite || !items?.length}><Plus size={16} /> New order</Button>} />
+    <Notice type="error" onClose={() => setErr("")}>{err || e2}</Notice><Notice type="success" onClose={() => setOk("")}>{ok}</Notice>
+    <Card>{!orders ? <Loading /> : orders.length ? <div className="rc-table-wrap"><table className="rc-table"><thead><tr><th>Order</th><th>Item</th><th className="rc-num">Qty</th><th className="rc-table-hide-sm">Supplier</th><th>Status</th><th className="rc-table-hide-sm">Date</th></tr></thead>
+      <tbody>{orders.map(o => <tr key={o.id}><td className="rc-strong">{o.order_reference}</td><td>{byId[o.stock_item_id]?.name || "Item"}</td><td className="rc-num">{o.ordered_quantity}</td><td className="rc-table-hide-sm">{o.supplier}</td><td><Badge tone={STATUS_TONE[o.status]}>{label(o.status)}</Badge></td><td className="rc-table-hide-sm rc-small">{fmtDate(o.created_at)}</td></tr>)}</tbody></table></div>
+      : <Empty icon={ShoppingCart} title="No purchase orders yet" text={items?.length ? "Record orders so your team knows what's on the way." : "Add stock items first, then record orders for them."} />}</Card>
+    <Modal open={open} title="New purchase order" onClose={() => setOpen(false)}>
+      <form className="rc-form" onSubmit={submit}>
+        <Field label="Item" wide><select required value={f.item} onChange={set("item")}><option value="">Choose an item…</option>{(items || []).map(i => <option key={i.id} value={i.id}>{i.name} ({i.sku})</option>)}</select></Field>
+        <Field label="Supplier"><input required maxLength={160} value={f.supplier} onChange={set("supplier")} /></Field>
+        <Field label="Order reference"><input required maxLength={120} value={f.ref} onChange={set("ref")} /></Field>
+        <Field label="Quantity ordered"><input required type="number" min="1" step="1" value={f.qty} onChange={set("qty")} /></Field>
+        <Field label="Note"><input maxLength={500} value={f.note} onChange={set("note")} /></Field>
+        <div className="rc-form-actions"><Button type="button" variant="secondary" onClick={() => setOpen(false)}>Cancel</Button><Button type="submit" busy={busy}>Save order</Button></div></form>
+    </Modal>
+  </>;
 }
+export default function Page() { return <AppShell title="Purchase orders"><Orders /></AppShell>; }
